@@ -75,7 +75,6 @@ p1b-rulesmith/
     └── traces/
 ```
 
-The complete original RuleSmith starter repository (including the task index, specifications, visible tests and harness child runner) is required. The reviewed submission ZIP is evidence, not a standalone runnable repository. Older V1/V2 files may also be retained. Do not copy the flat retrospective source snapshot over the working source tree.
 
 ## Setup (Windows PowerShell)
 
@@ -87,14 +86,6 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python --version
 ```
-
-If a captured dependency snapshot exists, review it and install it in a fresh environment:
-
-```powershell
-python -m pip install -r submission/configuration/requirements_snapshot.txt
-```
-
-Otherwise, use the original repository's requirements file if available. As a minimal fallback for the inspected V3 sources:
 
 ```powershell
 python -m pip install openai langgraph
