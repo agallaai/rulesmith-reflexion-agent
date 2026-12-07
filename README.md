@@ -91,7 +91,6 @@ python --version
 python -m pip install openai langgraph
 ```
 
-The fallback is not a historical dependency lock. Do not upgrade the frozen experiment environment just to follow this README. Record the actual versions for a new experiment.
 
 Set the OpenAI API key through your approved secret-management process or interactively for the current PowerShell session (input is masked):
 
