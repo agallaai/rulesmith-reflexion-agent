@@ -14,15 +14,44 @@ MODEL = os.environ.get("MODEL", "gpt-4o-mini")
 client = OpenAI()   # reads OPENAI_API_KEY
 
 
-def ask_llm(prompt: str) -> str:
+def ask_llm(prompt: str, json_mode: bool = False) -> str:
+
+    options = {}
+
+    if json_mode:
+        options["response_format"] = {
+            "type": "json_object"
+        }
+
+        prompt += (
+            "\nReturn valid JSON only. "
+            "Do not include Markdown, Python expressions, "
+            "comments or placeholder values."
+        )
+
     resp = client.chat.completions.create(
         model=MODEL,
         messages=[
-            {"role": "system", "content": "You are a careful Python engineer at a bank."},
-            {"role": "user", "content": prompt},
+            {
+                "role": "system",
+                "content": "You are a careful Python engineer at a bank."
+            },
+            {
+                "role": "user",
+                "content": prompt
+            },
         ],
+        **options
     )
-    return resp.choices[0].message.content
+
+    if json_mode:
+        print(
+            f"LLM FINISH REASON | {resp.choices[0].finish_reason}",
+            flush=True
+        )
+
+    return resp.choices[0].message.content or ""
+
 
 
 def extract_code(text: str) -> str:

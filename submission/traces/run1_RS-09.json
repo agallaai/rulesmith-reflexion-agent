@@ -1,0 +1,89 @@
+{
+  "task_id": "RS-09",
+  "model": "gpt-4o-mini",
+  "llm_calls": 2,
+  "max_attempts": 4,
+  "max_llm_calls": 9,
+  "stop_reason": "all_visible_passed_no_self_tests",
+  "lessons": [],
+  "attempts": [
+    {
+      "n": 1,
+      "code": "from decimal import Decimal\nfrom datetime import date\n\ndef overdraft_fees(opening_balance: Decimal, transactions: list) -> Decimal:\n    fees = Decimal(\"0.00\")\n    current_balance = opening_balance\n    daily_fees_count = {}\n    \n    for transaction in transactions:\n        transaction_date = transaction[\"date\"]\n        amount = transaction[\"amount\"]\n        \n        # Update current balance\n        current_balance += amount\n        \n        if amount < 0:  # Only consider debits for overdraft fees\n            if abs(amount) >= Decimal(\"5.00\"):  # Only consider debits greater than or equal to 5.00\n                if current_balance < Decimal(\"-5.00\"):\n                    # Count overdraft fees for the day\n                    if transaction_date not in daily_fees_count:\n                        daily_fees_count[transaction_date] = 0\n\n                    if daily_fees_count[transaction_date] < 3:  # Limit of 3 fees per day\n                        fees += Decimal(\"35.00\")\n                        daily_fees_count[transaction_date] += 1\n\n    return fees.quantize(Decimal(\"0.01\"))  # Ensure two decimal places\n\n# Example test cases\nif __name__ == \"__main__\":\n    print(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-50.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-60.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-2.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-10.00\")}]))  # Should return Decimal(\"70.00\")\n    \n    print(overdraft_fees(Decimal(\"100.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"40.00\")}, {\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-20.00\")}]))  # Should return Decimal(\"0.00\")\n    \n    print(overdraft_fees(Decimal(\"0.00\"), [{\"date\": date(2026, 11, 25), \"amount\": Decimal(\"-5.00\")}]))  # Should return Decimal(\"0.00\")\n",
+      "passed": 3,
+      "total": 3,
+      "all_passed": true,
+      "error": null,
+      "failures": [],
+      "self_passed": 0,
+      "self_total": 0,
+      "both_passed": true,
+      "test_report": {
+        "visible": {
+          "task_id": "RS-09",
+          "suite": "visible",
+          "passed": 3,
+          "total": 3,
+          "all_passed": true,
+          "error": null,
+          "failures": []
+        },
+        "self": {
+          "task_id": "RS-09",
+          "suite": "self",
+          "passed": 0,
+          "total": 0,
+          "all_passed": true,
+          "failures": [],
+          "error": null,
+          "status": "no_accepted_tests"
+        }
+      },
+      "reflection": null
+    }
+  ],
+  "selected_attempt": 1,
+  "all_visible_passed": true,
+  "all_self_passed": null,
+  "proposed_tests": [],
+  "accepted_tests": [],
+  "test_decisions": [
+    {
+      "id": "test1",
+      "accepted": false,
+      "reason": "Tagged values require exactly $type and value",
+      "stage": "schema"
+    },
+    {
+      "id": "test2",
+      "accepted": false,
+      "reason": "Tagged values require exactly $type and value",
+      "stage": "schema"
+    },
+    {
+      "id": "test3",
+      "accepted": false,
+      "reason": "Tagged values require exactly $type and value",
+      "stage": "schema"
+    },
+    {
+      "id": "test4",
+      "accepted": false,
+      "reason": "Tagged values require exactly $type and value",
+      "stage": "schema"
+    },
+    {
+      "id": "test5",
+      "accepted": false,
+      "reason": "Tagged values require exactly $type and value",
+      "stage": "schema"
+    },
+    {
+      "id": "test6",
+      "accepted": false,
+      "reason": "Tagged values require exactly $type and value",
+      "stage": "schema"
+    }
+  ],
+  "self_test_status": "no_accepted_tests"
+}

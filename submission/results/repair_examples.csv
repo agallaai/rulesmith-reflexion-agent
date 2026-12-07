@@ -1,0 +1,1142 @@
+"Run","Task","Attempt","VisibleBefore","VisibleAfter","SelfBefore","SelfAfter","Lesson"
+"1","RS-06","1 -> 2","2/3","3/3","0/3","3/3","**Violation of Rule:**
+The implementation fails to correctly mask the digits in the card number (PAN) while preserving the positions of spaces and hyphens. Specifically:
+- The expected behavior is to replace all digits except the first 6 and last 4 with asterisks (`*`), while keeping spaces and hyphens exactly where they are.
+
+**Expected vs Actual Behavior:**
+- For the input `""4111 1111 1111 1111""`, the expected output is `""4111 11** **** 1111""` but the actual output is `""4111 1*** **11 1111""`.
+- This discrepancy indicates that the positions of masked digits are wrong, and digits that should remain visible are being masked incorrectly.
+
+**Root Cause:**
+The issue arises in the way the code is structured to mask the digits. The algorithm uses an index-based system which counts the masked digits without considering the positions of spaces and hyphens during masking. As a result, it leads to incorrect placement of the masked characters.
+
+**Concrete Correction:**
+To resolve this, we need to modify the masking algorithm to:
+1. Maintain a count of visible digits without altering the indices when handling spaces and hyphens.
+2. Ensure that the masking only relies on the actual digit positions.
+
+Here's the corrected logic for the masking step:
+
+```python
+def mask_pan(pan: str) -> str:
+    # Step 1: Strip leading and trailing whitespace
+    pan = pan.strip()
+    
+    # Step 2: Validate characters and count digits
+    digit_count = 0
+    masked_pan = []
+    
+    for char in pan:
+        if char.isdigit():
+            digit_count += 1
+            masked_pan.append(char)  # Append actual digit
+        elif char in "" -"":
+            masked_pan.append(char)  # Preserve spaces and hyphens
+        else:
+            raise ValueError(""Invalid character found in PAN."")
+    
+    # Step 3: Check digit count
+    if digit_count < 13 or digit_count > 19:
+        raise ValueError(""PAN must contain between 13 and 19 digits."")
+    
+    # Step 4: Mask the digits
+    visible_digits = 0
+    masked_result = []
+    
+    for char in masked_pan:
+        if char.isdigit():
+            if visible_digits < 6 or visible_digits >= (digit_count - 4):
+                masked_result.append(char)  # Keep first 6 and last 4 digits
+            else:
+                masked_result.append('*')  # Mask other digits
+            visible_digits += 1
+        else:
+            masked_result.append(char)  # Keep spaces and hyphens unchanged
+    
+    return ''.join(masked_result)
+```
+
+**Lesson:**
+Ensure that the masking algorithm respects the positions of spaces and hyphens while counting visible digits separately. Always validate that the expected output adheres to the requirements in the specification, and adjust the logic accordingly when there is a mismatch."
+"1","RS-10","1 -> 2","0/","3/3","0/3","2/3","### Violated Rule
+The primary issue identified in the implementation is related to a dependency on an external library, `pytz`, which is not available in the environment where the code is being executed. The tasks that are failing to execute properly specifically include the timezone conversion that requires `pytz`.
+
+### Expected vs. Actual Behavior
+- **Expected Behavior:** The function `atm_withdrawal_allowed` should correctly process the withdrawal requests while considering the New York timezone, allowing withdrawals to occur as long as they meet the specified rules.
+- **Actual Behavior:** The function raises a `ModuleNotFoundError` because the `pytz` library is not found in the current environment. As a result, all attempts to run tests against the function fail without executing any of the business logic.
+
+### Root Cause
+The root cause of the failure is the reliance on a third-party library (`pytz`) for timezone manipulation. It appears that the environment does not have access to this package, causing the function unable to execute any of its logic.
+
+### Concrete Correction
+To correct this issue while ensuring the function retains its intended functionality and complies with the specification, we can use Python's built-in modules, specifically the `datetime` module. The `datetime` module allows timezone handling and does not require any external libraries. Here's an updated approach to rewrite the function using only standard libraries:
+
+```python
+from decimal import Decimal
+from datetime import datetime, timezone, timedelta
+
+def atm_withdrawal_allowed(history: list, amount: Decimal, at: datetime) -> bool:
+    # Rule 1: Check if amount is greater than zero and a multiple of $20
+    if amount <= 0 or amount % 20 != 0:
+        return False
+    
+    # Define New York timezone offset (EST/EDT) and get the New York date
+    ny_offset = timedelta(hours=-5) if at.astimezone(timezone.utc).dst() == timedelta(0) else timedelta(hours=-4)
+    ny_tz = timezone(ny_offset)
+    
+    ny_date = at.astimezone(ny_tz).date()
+    
+    # Calculate the total approved withdrawals for the New York date
+    total_withdrawn_today = Decimal(""0.00"")
+    for timestamp, withdrawal in history:
+        if timestamp.astimezone(ny_tz).date() == ny_date:
+            total_withdrawn_today += withdrawal
+    
+    # Rule 2: Check if the total withdrawals including new amount is within the limit
+    if total_withdrawn_today + amount > Decimal(""500.00""):
+        return False
+    
+    return True
+```
+
+### Why Previous Lessons Did Not Resolve It
+Previous lessons did not address this issue as there was no indication of the environment's limitations regarding external libraries. The initial implementation presumed that all required packages were available for use. The implementation needs to be adjusted to avoid the dependency, which is why a standard library approach was utilized.
+
+### Reusable Lesson
+When implementing functions that rely on third-party libraries, it's essential to consider the execution environment's limitations and opt for standard libraries when possible. This ensures that the solution is portable and minimizes dependency issues, thereby maintaining functionality across various environments."
+"1","RS-11","1 -> 2","0/","3/3","0/5","2/5","### Review of Implementation Issues
+
+#### Violated Rule
+The core issue here is that the implementation fails due to an external dependency issue: the code is attempting to use the `pytz` library, which is not found in the environment where the tests are executed. This results in multiple failures across a series of tests.
+
+#### Expected vs. Actual Behavior
+- **Expected**: The function should correctly evaluate the wire value date based on the provided business rules without raising import errors. 
+- **Actual**: All tests fail with a `ModuleNotFoundError: No module named 'pytz'`, which prevents the function from executing properly.
+
+#### Root Cause
+The root cause of the problem is the missing `pytz` library in the execution environment. As a result, the function cannot convert the submitted UTC datetime to New York local time, which leads to the failure in determining the cutoff behavior correctly.
+
+#### Concrete Correction
+1. **Remove Dependency on `pytz`**: Since `pytz` is not available, an alternative method for handling time zones should be employed. The standard library's `datetime` and `timezone` can be utilized for fixed offset calculations. 
+2. **Implement Timezone Handling Manually**: In Python's `datetime`, you can handle timezone offsets manually without using external libraries. This approach involves defining the New York timezone offset for standard time and daylight saving time.
+
+Here's the corrected code with an alternative way to handle time zones:
+
+```python
+from datetime import date, datetime, timedelta, timezone
+
+def wire_value_date(submitted_at: datetime, holidays: set) -> date:
+    # Define the New York time zone offsets
+    standard_offset = timedelta(hours=-5)
+    daylight_offset = timedelta(hours=-4)
+    
+    # Determine if the submitted_at date is in standard or daylight saving time
+    ny_date = submitted_at.astimezone(timezone.utc).astimezone(timezone(standard_offset))  # Assuming standard time as fallback
+    if (datetime(2026, 3, 14) <= submitted_at <= datetime(2026, 11, 7)):  # DST starts Mar 14, ends Nov 7 in 2026
+        ny_date = submitted_at.astimezone(timezone.utc).astimezone(timezone(daylight_offset))
+
+    ny_date_date = ny_date.date()
+    ny_date_time = ny_date.time()
+    
+    # Cut-off time in NY local time
+    cutoff_time = datetime.strptime('17:00:00', '%H:%M:%S').time()
+    
+    # Check if today is a business day and not a holiday
+    def is_business_day(d):
+        return d.weekday() < 5 and d not in holidays
+    
+    if is_business_day(ny_date_date):
+        if ny_date_time < cutoff_time:
+            return ny_date_date
+    
+    # If after cutoff or not a business day, find the next business day
+    next_business_day = ny_date_date + timedelta(days=1)
+    while not is_business_day(next_business_day):
+        next_business_day += timedelta(days=1)
+    
+    return next_business_day
+
+# Example usage
+if __name__ == ""__main__"":
+    print(wire_value_date(datetime(2026, 11, 25, 21, 30, tzinfo=timezone.utc), {date(2026, 11, 26)}))  # -> date(2026, 11, 25)
+    print(wire_value_date(datetime(2026, 11, 25, 22, 0, tzinfo=timezone.utc), {date(2026, 11, 26)}))  # -> date(2026, 11, 27)
+    print(wire_value_date(datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc), set()))  # -> date(2026, 11, 30)
+```
+
+### Lesson Summary
+- **Avoid External Dependencies**: When the environment cannot guarantee availability of external libraries, prefer using built-in functionalities to mitigate dependency issues.
+- **Timezone Handling**: Always clearly define the rules for daylight savings and standard time when coding timezone-dependent logic."
+"1","RS-12","1 -> 2","2/3","3/3","2/4","4/4","### Violation and Expected vs. Actual Behavior
+The implementation fails to correctly identify the V2 rule as per the specifications. The expected output for the test cases including two card-present (`""cp""`) transactions in different countries, which are within 60 minutes of each other, should return `[""V2""]`. However, the actual output is `[]`, indicating that the implementation does not recognize this condition.
+
+### Root Cause
+The primary issue lies in the logic used for checking V2 conditions in the current implementation. Specifically, when checking transactions for V2, the code does not account for the scenario when the two transactions are from different countries clearly, or there may be some logical flaw in how it processes the times and countries.
+
+### Concrete Correction
+To correct the V2 rule-checking logic, ensure that:
+1. When iterating through the grouped transactions by country (v2_transactions), it must check all transactions for the existence of any two transactions in different countries that fall within the correct time frame.
+2. The current implementation uses a nested loop starting from `i + 1`, but fails to address the scenario where transactions can exist across the different countries thoroughly.
+
+Implement the following changes in the loop that checks for V2 transactions to ensure that we correctly track and evaluate all country pairs:
+
+```python
+# Check for V2 conditions
+for country, txns in v2_transactions.items():
+    txns.sort(key=lambda x: x[""ts""])
+    for i in range(len(txns)):
+        for j in range(i + 1, len(txns)):
+            # Check for V2 condition
+            if (txns[j][""ts""] - txns[i][""ts""]).total_seconds() <= 3600:  # 60 minutes
+                if country.lower() != txns[i][""country""].lower():
+                    flags.add(""V2"")
+                    break  # Found a valid V2 condition
+            else:
+                # Further sorted timestamps guarantee end of this loop for this i
+                break
+```
+
+### Why Earlier Lessons Did Not Resolve It
+Earlier iterations likely focused on the correct organization of code and sorting but did not thoroughly assess all transaction combinations across the different countries effectively for the V2 rule. The issue here was deep in the comparison of country pairings while maintaining the correct timeline between the transactions.
+
+### Reusable Lesson
+**Lesson**: Always ensure thorough testing of all edge conditions in rules that involve comparisons across different elements (like countries or timeframes). Particularly in scenarios where multiple conditions must be evaluated simultaneously, it is vital to account for possible combinations of states from your input data, especially when dealing with categorically distinct entities (like card types, transaction channels, etc.). 
+
+This ensures that you remain compliant with the business logic and have robust, failure-resistant implementations."
+"1","RS-13","1 -> 2","0/","3/3","0/0","0/0","### Violation of Business Rules
+
+**1. Violated Rule**: The implementation attempts to use the `ceil` method directly on a `Decimal` object, which does not exist. This leads to an `AttributeError`.
+
+**2. Expected Behavior**: The code should calculate the next whole dollar amount from a debit to determine how much is to be saved (i.e., for a debit of `$3.25`, it should `ceil` to `$4.00`, thus saving `$0.75`).
+
+**3. Actual Behavior**: Due to the AttributeError, the function fails without producing any output for valid inputs.
+
+### Root Cause
+
+The method call `debit.ceil()` is incorrect because the `Decimal` class does not have a `ceil()` method. The intended functionality must be implemented through the `Decimal` rounding methods, which can be done using `Decimal(1).to_integral_value(rounding=ROUND_CEILING)` or by adding `1` to the `debit` and then converting it to the integer part to get the ceiling value.
+
+### Correction
+
+To fix the error, replace the line where the rounding is attempted with a correct implementation of how to round up a decimal number. Here???s a corrected approach to replace the line:
+
+```python
+round_up_amount = Decimal(debit.to_integral_value(rounding='ROUND_CEILING')) - debit
+```
+
+### Revised Code Snippet
+
+Here is the revised section of the code:
+
+```python
+from decimal import Decimal, ROUND_CEILING
+from datetime import date
+
+def round_up_total(transactions: list, year: int, month: int) -> Decimal:
+    total_saved = Decimal('0.00')
+    cap = Decimal('100.00')
+
+    for transaction_date, amount in transactions:
+        if (transaction_date.year == year) and (transaction_date.month == month) and (amount < 0):
+            debit = abs(amount)
+            if debit % 1 != 0:  # Only process if it's not a whole dollar
+                round_up_amount = Decimal(debit.to_integral_value(rounding=ROUND_CEILING)) - debit
+                total_saved += round_up_amount
+                if total_saved > cap:
+                    total_saved = cap  # Cap the total at $100.00
+
+    return total_saved.quantize(Decimal('0.01'))
+```
+
+### Explanation of Earlier Lessons
+
+No previous lessons mentioned worked on this implementation, as the problem stemmed from incorrect usage of the `Decimal` class's methods rather than misunderstanding of logic or requirements. The problem was solely implementation-based, resulting from misinterpretation of method availability in the `Decimal` class.
+
+### Reusable Lesson
+
+When using library classes such as `Decimal`, always refer to the official documentation to understand the available methods and their intended use. Any attempt to use a method that is not part of the class will lead to runtime errors, as seen in this case."
+"1","RS-16","2 -> 3","1/3","2/3","3/5","3/5","### Violated Rule
+The implementation violates **Rule 2**, which states that the part of the payment up to `min_payment` should go to the **lowest APR balance** first, then the next lowest, and so on. 
+
+### Expected vs Actual Behavior
+
+1. **For test_case_2:**
+   - **Expected:** 
+     ```python
+     {
+       ""cash"": Decimal('150.00'), 
+       ""purchase"": Decimal('0.00'), 
+       ""promo"": Decimal('0.00'), 
+       ""overpayment"": Decimal('200.00')
+     }
+     ```
+   - **Actual:** 
+     ```python
+     {
+       ""cash"": Decimal('150.00'), 
+       ""purchase"": Decimal('250.00'), 
+       ""promo"": Decimal('100.00'), 
+       ""overpayment"": Decimal('0.00')
+     }
+     ```
+   
+2. **For test_case_5:**
+   - **Expected:** 
+     ```python
+     {
+       ""cash"": Decimal('200.00'), 
+       ""purchase"": Decimal('200.00'), 
+       ""promo"": Decimal('200.00'), 
+       ""overpayment"": Decimal('0.00')
+     }
+     ```
+   - **Actual:** 
+     ```python
+     {
+       ""cash"": Decimal('200.00'), 
+       ""purchase"": Decimal('200.00'), 
+       ""promo"": Decimal('800.00'), 
+       ""overpayment"": Decimal('0.00')
+     }
+     ```
+
+### Root Cause
+The failure occurs because the implementation modifies the `balance` of the original list during the allocation process. This behavior alters the expected outcomes for subsequent balances, affecting the correctness of the payment allocations.
+
+### Concrete Correction
+To fix the issue, create copies of the balances for allocation instead of modifying the original balance dictionary directly. Here is a corrected snippet to be used:
+
+```python
+from decimal import Decimal
+
+def allocate_payment(payment: Decimal, min_payment: Decimal, balances: list) -> dict:
+    result = {balance['name']: Decimal('0.00') for balance in balances}
+    result['overpayment'] = Decimal('0.00')
+    
+    # Split the payment into two parts
+    payments_up_to_min = min(payment, min_payment)
+
+    # Temporary list to track balances without modifying the original
+    balance_copy = [balance.copy() for balance in balances]
+
+    # Sort the copied balances by APR for the first part (lowest to highest)
+    sorted_balances_for_min = sorted(balance_copy, key=lambda x: (x['apr'], balances.index(x)))
+
+    # Allocate first part (up to `min_payment`) to the lowest APR balances
+    for balance in sorted_balances_for_min:
+        if payments_up_to_min <= 0:
+            break
+        amount_to_pay = min(payments_up_to_min, balance['balance'])
+        result[balance['name']] += amount_to_pay
+        payments_up_to_min -= amount_to_pay
+
+    # Remaining payment goes above the `min_payment`
+    remaining_payment = payment - min_payment
+
+    # Allocate remaining payment to the highest APR balances based on original list
+    if remaining_payment > 0:
+        sorted_balances_for_max = sorted(balances, key=lambda x: (-x['apr'], balances.index(x)))
+
+        for balance in sorted_balances_for_max:
+            if remaining_payment <= 0:
+                break
+            amount_to_pay = min(remaining_payment, balance['balance'])
+            result[balance['name']] += amount_to_pay
+            remaining_payment -= amount_to_pay
+
+    # Check for any remaining non-allocated payment
+    if remaining_payment > 0:
+        result['overpayment'] = round(remaining_payment, 2)
+
+    return result
+```
+
+### Why Earlier Lessons Did Not Resolve It
+Previous lessons focused on the importance of maintaining balance integrity were addressed but did not highlight the specific issue of modifying the balance during the allocation process. Thus, while the importance of data integrity is noted, the detailed mechanism leading to incorrect behavior was overlooked.
+
+### Reusable Lesson
+When implementing allocation logic, ensure to work with copies of data structures to maintain the integrity of the original data throughout the process. Always check that your allocation method correctly follows defined business rules, preserving the expected order of operations."
+"1","RS-17","1 -> 2","1/3","3/3","0/3","3/3","### Violated Rule:
+The implementation violates the rule for calculating dates by using `replace()` to add days to the `date` object. Specifically, this leads to `ValueError` exceptions when adding more than the number of days in a month, resulting in incorrect behavior for determining chargeback windows for both `""fraud""` and `""duplicate""` reasons, as well as for `""not_received""`.
+
+### Expected vs Actual Behavior:
+- **Expected Behavior**: The function should accurately determine whether the chargeback window is still open based on the rules, without raising any exceptions related to date calculations.
+- **Actual Behavior**: The function raises a `ValueError` when it tries to add days (e.g., 120 or more) to a date and runs into the problem of exceeding the number of valid days in a month (e.g., transitioning from January 31 to February 121).
+
+### Root Cause:
+The root cause of the issue stems from the usage of the `replace()` method, which does not handle overflow correctly when adding days, leading to invalid date scenarios when calculating the chargeback window.
+
+### Concrete Correction:
+Instead of using `replace()` to add days, the implementation should use `timedelta` from the `datetime` module which can handle date arithmetic properly and will not raise exceptions due to invalid day counts.
+
+### Example Correction:
+Here???s how to modify the relevant lines in the code:
+
+```python
+from datetime import date, timedelta
+
+# (Rest of the code remains unchanged)
+
+# Change the adding days part
+return dispute_date <= transaction_date + timedelta(days=120)
+
+# Inside the not_received condition:
+open_until_date = window_start_date + timedelta(days=120)
+max_chargeback_date = transaction_date + timedelta(days=540)
+```
+
+### Explanation of Previous Lessons:
+There might not have been any earlier lessons addressing date arithmetic specifically with respect to chargeback calculations. The lessons may have focused more on logical flow or the handling of inputs rather than the date management required to fulfill the business's specifications accurately.
+
+### Reusable Lesson:
+When dealing with date arithmetic in Python, always utilize `timedelta` for adding or subtracting days to prevent errors related to invalid date values. Avoid using methods that overwrite parts of a date object which can lead to exceptions due to overflow. This ensures the code adheres strictly to business rules without unintended side effects."
+"2","RS-03","1 -> 2","3/3","3/3","0/3","1/3","### Violated Rules:
+1. **Rule 3**: If `n` is 0, return `start` if it is a business day, otherwise the next business day. 
+   - **Expected**: `datetime.date(2026, 11, 30)`
+   - **Actual**: `datetime.date(2026, 12, 1)`
+   
+2. **Rule 4**: If `n` is negative, raise `ValueError`.
+   - **Expected**: Raises `ValueError`.
+   - **Actual**: Raised ValueError: ""n must be non-negative,"" but it violates the expected incorporation of the rule.
+
+### Test Failures Analysis:
+- **Test Case 2**: 
+   - Input: `add_business_days(date(2026, 12, 23), 2, {date(2026, 12, 24), date(2026, 12, 25)})`
+   - This test failed because the implementation mistakenly skipped the first business day, resulting in `datetime.date(2026, 12, 29)` instead of `datetime.date(2026, 12, 28)`.
+  
+- **Test Case 3**: 
+    - Input: `add_business_days(date(2026, 11, 30), 0, set())`
+    - The implementation did not correctly return the `start` day when it is a business day when `n` is 0, returning a date one day later.
+  
+- **Test Case 5**: 
+    - Input: `add_business_days(date(2026, 11, 26), -1, set())` should raise a `ValueError`, but this was validated successfully. The ""expectation of error"" could have been either correctly observed or misdiagnosed.
+
+### Root Cause:
+- The logic for handling the return of start days and business day calculations was flawed. It did not check if the `start` day (in case of `n = 0`) is a valid business day properly, and the main loop for adding business days did not sync correctly with holidays. 
+
+### Concrete Correction:
+1. When `n == 0`, check if `start` is a business day with `is_business_day(start)`.
+2. If it is, return `start`, otherwise call `next_business_day(start)` correctly.
+
+### Updated Code Snippet:
+```python
+from datetime import date, timedelta
+
+def add_business_days(start: date, n: int, holidays: set) -> date:
+    if n < 0:
+        raise ValueError(""n must be non-negative"")
+
+    def is_business_day(d: date) -> bool:
+        return d.weekday() < 5 and d not in holidays
+
+    current_date = start + timedelta(days=1)
+
+    if n == 0:
+        return start if is_business_day(start) else next_business_day(start)
+
+    days_added = 0
+
+    while days_added < n:
+        if is_business_day(current_date):
+            days_added += 1
+        if days_added < n:
+            current_date += timedelta(days=1)
+
+    return current_date
+
+def next_business_day(start: date) -> date:
+    current_date = start
+    while True:
+        current_date += timedelta(days=1)
+        if current_date.weekday() < 5 and current_date not in holidays:  # Include holidays check
+            return current_date
+```
+
+### Lesson:
+Ensure to check the conditions for edge cases such as `n = 0` thoroughly and that all relevant checks (including holidays) are included in calculations. When implementing business rules, verify each step against examples from specifications to avoid oversights. Implement robust unit tests that reflect all conditions expected by the specification, even the edge cases."
+"2","RS-06","1 -> 2","2/3","3/3","0/4","1/4","### Violated Rules and Expected vs. Actual Behavior
+
+1. **Rule 5 - Spaces and hyphens stay exactly where they were**:
+   - **Failed Test**: 
+     - Input: `""4111 1111 1111 1111""`
+     - Expected: `""4111 11** **** 1111""`
+     - Actual: ` ""   411111******1111""`
+   - **Root Cause**: The implementation constructs the `masked_pan` list by appending characters but starts from an empty list without maintaining proper spacing for digits when they are masked.
+
+2. **Rule 3 - Check the number of digits**: 
+   - **Failed Tests**:
+     - Input: `""1234567890123""`
+     - Expected: `""123456******0123""`; Actual: `""123456***0123""`
+     - Input: `""1111111111111""`
+     - Expected: `""111111******1111""`; Actual: `""111111***1111""`
+     - Input: `""123-4567-8910-1234""`
+     - Expected: `""123-4567-****-1234""`; Actual: `""---123456*****1234""`
+   - **Root Cause**: This issue also arises from the incorrect handling of indexes for digits after the first six and before the last four digits, leading to masking errors.
+
+### Correction Plan
+
+1. **Maintain Positions for Spaces and Hyphens**:
+   - Instead of using an empty list and appending directly, create a separate variable to track the digit positions as we iterate through the original `pan` string. This will help preserve the positions of non-digit characters.
+
+2. **Conditionally Append on Masking**:
+   - Use the digit count to ensure that as we construct the masked string, the digits are replaced appropriately based on their indices rather than simply their occurrence.
+
+### Improved Implementation
+
+```python
+def mask_pan(pan: str) -> str:
+    # Step 1: Strip leading and trailing whitespace
+    pan = pan.strip()
+
+    # Step 2: Validate characters and count digits
+    digit_count = 0
+    masked_pan = []
+
+    # Count digits and store original characters in masked_pan
+    for char in pan:
+        if char.isdigit():
+            digit_count += 1
+            masked_pan.append(char)  # Temporarily add digit
+        elif char in (' ', '-'):
+            masked_pan.append(char)  # Keep spaces and hyphens in place
+        else:
+            raise ValueError(""Invalid character found in PAN."")
+
+    # Step 3: Check the number of digits
+    if not (13 <= digit_count <= 19):
+        raise ValueError(""PAN must contain between 13 and 19 digits."")
+
+    # Step 4: Mask the PAN as needed
+    masked_result = []
+    masked_digit_index = 0
+    for i, char in enumerate(pan):
+        if char.isdigit():
+            if masked_digit_index < 6 or masked_digit_index >= digit_count - 4:
+                masked_result.append(char)
+            else:
+                masked_result.append('*')
+            masked_digit_index += 1
+        else:
+            masked_result.append(char)  # Append spaces and hyphens
+
+    return ''.join(masked_result)
+
+# Example usage
+if __name__ == ""__main__"":
+    print(mask_pan(""4111111111111111""))  # -> ""411111******1111""
+    print(mask_pan(""4111 1111 1111 1111""))  # -> ""4111 11** **** 1111""
+    # Uncommenting the following line will raise a ValueError
+    # print(mask_pan(""4111a11111111111""))
+```
+
+### Explanation of the Correction
+The previous implementation did not manage the digit and non-digit character placement simultaneously, leading to a complete failure in expected formatting. The correction ensures that the original format of spaces and hyphens is preserved while masking only the middle digits. This adheres to the rules laid out in the specifications while resolving the previously indicated failures.
+
+### Reusable Lesson
+When implementing character-specific formatting functions, ensure to track both positions and conditions for replacements in parallel to maintain the integrity of original data formats. Maintain clarity on character roles in the input to guide processing logic effectively."
+"2","RS-08","1 -> 2","2/3","3/3","2/3","3/3","**Violated Rule**: The code violates rule 3 of the specification, which states that each rate applies only to the part of the balance inside its slice. In the current implementation, the calculation of `tier_balance` is incorrect, causing the function to return incorrect interest values.
+
+**Expected vs Actual Behavior**:
+- For the input `annual_interest(Decimal(""5000""), [(Decimal(""10000""), ""1.00""), (Decimal(""50000""), ""2.00""), (None, ""3.00"")])`, the expected output is `Decimal(""50.00"")` (5,000 at 1% = 50.00).
+- The actual output is `Decimal(""-1300.00"")`, which is incorrect and indicates that the calculation diverges significantly from expected rules, leading to negative interest calculations.
+
+**Root Cause**: The issue arises from the way `tier_balance` is calculated. Specifically, when determining `tier_balance`, the calculation does not properly account for the amount that the balance is sliced at each tier, leading to negative values under certain conditions.
+
+**Concrete Correction**:
+The calculation should ensure that the `tier_balance` for the last tier must consider only the part of the balance that applies to this tier, plus ensure the logic properly manages previous tiers' upper bounds.
+
+Here is the corrected segment:
+```python
+for upper_bound, rate_percent in tiers:
+    if upper_bound is None or balance > previous_upper_bound:
+        # Calculate the amount applicable for this tier
+        if upper_bound is not None:
+            tier_balance = min(balance, upper_bound) - previous_upper_bound
+        else:
+            tier_balance = balance - previous_upper_bound
+
+        # Ensure the tier_balance is not negative (this could theoretically happen if the logic is not sound)
+        if tier_balance < 0:
+            tier_balance = Decimal('0.00')
+
+        # Calculate interest for this tier
+        interest_rate = Decimal(rate_percent) / Decimal(""100"")
+        total_interest += tier_balance * interest_rate
+
+    # Update previous upper bound for the next iteration
+    if upper_bound is not None:
+        previous_upper_bound = upper_bound
+```
+
+**Why Earlier Lessons Did Not Resolve It**: The implementation did not have prior lessons or experience since it pertains to a completely new feature. Therefore, the errors stem from the initial misunderstanding of how to apply tiered rates rather than oversight of previous lessons.
+
+**Reusable Lesson**: Always ensure that the slicing logic accurately reflects the requirements defined in the specification, especially when calculating tiered rates based on varying balance segments. Validate against potential negative calculations and implement robust boundary checks to prevent erroneous outcomes."
+"2","RS-09","1 -> 2","2/3","3/3","2/2","2/2","**Violated Rule**: 
+The rule that states the overdraft fee should only be applied when the account balance after a debit falls below -$5.00 is violated. The current implementation does not correctly compute the overdraft fees based on the sequential application of debits and the conditions outlined in the specification.
+
+**Expected vs Actual Behavior**: 
+In the example given, after applying a series of transactions to an opening balance of $100.00:
+- Transaction 1: Debit of $50.00 -> Remaining balance: $50.00
+- Transaction 2: Debit of $60.00 -> Remaining balance: -$10.00 (overdraft fee applied)
+- Transaction 3: Debit of $2.00 -> Remaining balance: -$12.00 (overdraft fee applied)
+- Transaction 4: Debit of $10.00 -> Remaining balance: -22.00 (overdraft fee applied)
+
+The expected outcome is an overdraft fee of $70.00. However, the actual result is $105.00 due to miscounting the conditions leading to fee application.
+
+**Root Cause**: 
+The logic in the code is incorrectly structured regarding balance checks and when to apply the fees, especially concerning the running balance after each transaction. Specifically, fees are being over-counted because they are applied based on the balance condition without correctly evaluating how many fees have been applied for each debit.
+
+**Concrete Correction**:
+To correct this, we should refactor the code to:
+1. Ensure that fees are only applied when the balance after each debit falls below -$5.00.
+2. Implement a clear structure for how and when to track daily fees and apply them after all transactions for that day have been processed.
+3. Make sure not to double-count fees and ensure that the daily fee cap is respected.
+
+Here's the corrected approach, maintaining the original function structure while rectifying the overdraft fee calculation:
+
+```python
+from decimal import Decimal
+from datetime import date
+
+def overdraft_fees(opening_balance: Decimal, transactions: list) -> Decimal:
+    total_fees = Decimal(""0.00"")
+    current_balance = opening_balance
+    daily_fees = {}
+    
+    for transaction in transactions:
+        transaction_date = transaction['date']
+        transaction_amount = transaction['amount']
+        
+        # Apply the transaction
+        current_balance += transaction_amount
+        
+        # Check if it's a debit
+        if transaction_amount < 0:
+            # Only track fees if it's a debit greater than or equal to $5.00
+            if abs(transaction_amount) >= Decimal(""5.00""):
+                # Check overdraft condition
+                if current_balance < -Decimal(""5.00""):
+                    # Count fees for the current date
+                    if transaction_date not in daily_fees:
+                        daily_fees[transaction_date] = 0
+                    
+                    # Only apply fee if there are less than 3 already
+                    if daily_fees[transaction_date] < 3:
+                        total_fees += Decimal(""35.00"")
+                        daily_fees[transaction_date] += 1
+
+    # Return total fees formatted to 2 decimal places
+    return total_fees.quantize(Decimal(""0.01""))
+```
+
+**Why Previous Lessons Did Not Resolve It**: 
+There were no previous lessons to draw from regarding specific failures in the overdraft fee calculation in this context. Therefore, the discrepancies arose from incorrect logic in fee application directly within the existing implementation. Maintaining clarity on both the overdraft condition and fee capping is essential for resolving this issue.
+
+**Concise Reusable Lesson**: 
+Always ensure that conditions for applying business rules are encapsulated correctly within the transaction processing logic, particularly in financial applications where miscalculations can result in significant consequences. Validate the sequencing of operations to avoid double counting or incorrect state assessments."
+"2","RS-10","1 -> 2","0/","1/3","0/2","0/2","### Violated Rule
+The implementation fails to run properly due to an imported module not being found (`pytz`), which prevents the function from being executed and tested effectively.
+
+### Expected vs. Actual Behavior
+- **Expected Behavior:** The implementation should check whether the ATM withdrawal is allowed based on the given rules, including timezone conversion and applying withdrawal limits.
+- **Actual Behavior:** The implementation fails to execute altogether because of a `ModuleNotFoundError`, which means the function has not been evaluated against any tests.
+
+### Root Cause
+The root cause of the failure is that the code is attempting to use the `pytz` library for timezone handling, but the environment where the code is executed does not have this package installed. This issue prevents any of the code from running, hence no behavioral conformity check can be made.
+
+### Concrete Correction
+The immediate correction to resolve the `ModuleNotFoundError` is to either:
+1. Ensure that the environment has the `pytz` module installed.
+2. Alternatively, modify the code to use the built-in libraries for timezone handling without relying on `pytz`.
+
+For example, Python has `zoneinfo` (available since Python 3.9) which can be used to handle timezone conversions without requiring additional packages. Here's how you can adjust the code accordingly:
+
+```python
+from decimal import Decimal
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo  # Changing to use zoneinfo
+
+def atm_withdrawal_allowed(history: list, amount: Decimal, at: datetime) -> bool:
+    # Rule 1: Check if amount is greater than zero and a multiple of 20
+    if amount <= 0 or amount % Decimal('20') != 0:
+        return False
+
+    # Convert the incoming datetime to New York time using zoneinfo
+    new_york_tz = ZoneInfo('America/New_York')
+    local_at = at.astimezone(new_york_tz)
+    local_date = local_at.date()
+
+    # Calculate the total approved withdrawals for the current New York date
+    total_withdrawn = Decimal('0.00')
+    for timestamp, amt in history:
+        local_timestamp = timestamp.astimezone(new_york_tz)
+        if local_timestamp.date() == local_date:
+            total_withdrawn += amt
+
+    # Rule 2: Check the daily limit
+    if (total_withdrawn + amount) > Decimal('500.00'):
+        return False
+
+    return True
+```
+
+### Earlier Lessons
+Since there have been no previous lessons related to import handling and environment setup, the presence of the `ModuleNotFoundError` has not been addressed, explaining the failure to execute the code.
+
+### Reusable Lesson
+**Ensure all required libraries are available in the execution environment before relying on them for functionality. Additionally, consider using built-in libraries (like `zoneinfo`) to avoid dependencies on third-party packages when handling common tasks like timezone conversions.**"
+"2","RS-10","3 -> 4","0/","1/3","0/2","0/2","### Violated Rule
+The implementation fails to run properly due to an imported module not being found (`pytz`), resulting in a `ModuleNotFoundError`.
+
+### Expected vs. Actual Behavior
+- **Expected Behavior:** The implementation should accurately determine whether an ATM withdrawal is allowed based on the specified rules, including timezone conversion and applying withdrawal limits.
+- **Actual Behavior:** The implementation fails to execute, entirely because of the `ModuleNotFoundError`, meaning that the function hasn't been evaluated against any tests and thus cannot demonstrate the intended behavior.
+
+### Root Cause
+The root cause of the failure is that the code is attempting to use the `pytz` library for timezone handling, but the execution environment lacks this dependency, which prevents the function from running altogether. This issue has not been addressed in earlier lessons that focused on the `pytz` import.
+
+### Concrete Correction
+To resolve the `ModuleNotFoundError`, one of the following actions should be taken:
+1. Ensure the execution environment has the `pytz` library installed.
+2. Alternatively, switch to using Python's built-in `zoneinfo` module for timezone handling, which does not rely on external libraries.
+
+Here's how the code can be adjusted accordingly:
+
+```python
+from decimal import Decimal
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo  # Using zoneinfo for timezone handling
+
+def atm_withdrawal_allowed(history: list, amount: Decimal, at: datetime) -> bool:
+    # Rule 1: Check if amount is greater than zero and a multiple of 20
+    if amount <= 0 or amount % Decimal('20') != 0:
+        return False
+
+    # Convert the incoming datetime to New York time using zoneinfo
+    new_york_tz = ZoneInfo('America/New_York')
+    local_at = at.astimezone(new_york_tz)
+    local_date = local_at.date()
+
+    # Calculate the total approved withdrawals for the current New York date
+    total_withdrawn = Decimal('0.00')
+    for timestamp, amt in history:
+        local_timestamp = timestamp.astimezone(new_york_tz)
+        if local_timestamp.date() == local_date:
+            total_withdrawn += amt
+
+    # Rule 2: Check the daily limit
+    if (total_withdrawn + amount) > Decimal('500.00'):
+        return False
+
+    return True
+```
+
+### Earlier Lessons Insight
+The previous lessons addressed the `ModuleNotFoundError` due to the `pytz` import but did not recommend the use of `zoneinfo`, which led to continued issues. The lesson emphasized ensuring that the required libraries are available but did not provide a concrete alternative to avoid third-party dependencies.
+
+### Reusable Lesson
+**Always prefer built-in libraries like `zoneinfo` for common functionality, such as timezone handling, to avoid dependencies on external modules that may not be available in all execution environments.**"
+"2","RS-11","1 -> 2","0/","3/3","0/6","4/6","### Review of the Failed Implementation
+
+#### Violated Rules
+1. **Module Import Error**: The implementation relies on the `pytz` library to handle timezone conversions, but the environment does not have this module available. This results in a `ModuleNotFoundError`, which causes all tests to fail.
+   
+2. **Cutoff Handling**: The implementation appears to handle the cutoff correctly in terms of comparing time, but it cannot run due to the missing `pytz` library.
+
+#### Expected vs. Actual Behavior
+- **Expected Behavior**: The function should handle timezone-aware datetime inputs and determine the value date based on the specifications outlined (i.e., business days and cutoff times).
+  
+- **Actual Behavior**: The code cannot execute successfully, resulting in failures related to the environment lacking the required `pytz` module. This prevents any actual value date calculations from being processed, thus all test results indicate failure.
+
+#### Root Cause
+- The root cause of the failure is the absence of the `pytz` library in the environment, which is necessary for converting the UTC datetime to New York time. This is not an issue with the logic or algorithm itself, but rather with module availability.
+
+#### Concrete Correction
+1. **Environment Update**: Ensure that the `pytz` library is installed in the environment where the code is being executed. This can typically be done via a package manager like pip (`pip install pytz`).
+   
+2. **Alternative Approach**: If installing third-party libraries is not an option, consider using the built-in `datetime.timezone` class and handling DST (Daylight Saving Time) manually, although this may introduce complexity.
+
+#### Why Earlier Lessons Didn't Resolve It
+- There were no prior lessons indicating this module dependency or environment issue. The tests provided were focused on the logic of the function rather than its environmental setup.
+
+### Reusable Lesson
+When implementing timezone-dependent logic, ensure that the required libraries are available in the environment to prevent `ModuleNotFoundError`. Additionally, always verify that external dependencies (like timezones) are handled properly, either through third-party libraries or built-in solutions, to maintain code portability and reliability across different systems."
+"2","RS-13","3 -> 4","2/3","3/3","0/0","0/0","### Violated Rule:
+The implementation violates the specification's requirement that only the positive differences from rounding debits should be counted as savings. Specifically, the logic for calculating the saved amount is incorrect, leading to a negative total savings when it should represent a positive amount.
+
+### Expected vs. Actual Behavior:
+- **Expected Output:** For the input transactions of `[(date(2026, 11, 2), Decimal(""-3.25"")), (date(2026, 11, 3), Decimal(""-4.00"")), (date(2026, 11, 4), Decimal(""-0.01""))]` in November 2026, the expected total rounded-up savings is `Decimal('1.74')`.
+- **Actual Output:** The function returned `Decimal('-1.74')`, indicating a failure in the calculation logic.
+
+### Root Cause:
+1. **Incorrect Rounding Logic:** The method `to_integral_value()` was misused, leading to improper handling of negative amounts. The intended ceiling rounding was not correctly implemented, potentially causing logical confusion when saving differences.
+2. **Incorrect Calculation of Saved Difference:** The calculation to determine how much positive difference to save was flawed. The formula incorrectly resulted in the addition of negative values, which led to a negative total savings accumulation rather than a positive one.
+
+### Concrete Correction:
+To correct the implementation:
+- Properly compute the rounded-up amount for the debit using the correct rounding method.
+- Ensure that the saved difference is accurately calculated as the difference between the rounded-up amount and the negative amount (effectively turning it into a positive value).
+- Accumulate only the positive differences properly in `total_saved` without inadvertently introducing negatives.
+
+Here???s a corrected version of the rounding logic:
+```python
+from decimal import Decimal
+from datetime import date
+
+def round_up_total(transactions: list, year: int, month: int) -> Decimal:
+    total_saved = Decimal('0.00')
+    cap = Decimal('100.00')
+
+    for transaction_date, amount in transactions:
+        # Check if the transaction is in the specified year and month
+        if transaction_date.year == year and transaction_date.month == month:
+            if amount < 0:  # Only consider debits
+                # Calculate the rounding up
+                rounded_up_amount = Decimal(-amount).to_integral_value(rounding='ROUND_CEILING')  # Ceiling to next whole dollar
+                saved_difference = rounded_up_amount + amount  # This gives the difference saved (it will be positive)
+                
+                if saved_difference > 0:  # Only count if there is a positive difference
+                    total_saved += -saved_difference  # This is where the saving happens
+                    
+                    # Cap the total saved
+                    if total_saved > cap:
+                        total_saved = cap
+                        break
+
+    return total_saved.quantize(Decimal('0.00'))  # Return as Decimal with two decimal places
+```
+
+### Reasoning on Previous Lessons:
+The previous lessons pointed out flaws related to the handling of rounding and the saving calculation. However, no specific guidance was provided on the impact of applying negative amounts during rounding calculations. Despite this, the issues were predominantly due to incorrect rounding and accumulation logic in the original implementation.
+
+### Concise Reusable Lesson:
+When handling financial calculations involving rounding:
+- Always ensure the correct use of rounding functions that cater for negative numbers distinctly.
+- Maintain clarity in the calculation of differences to ensure only positive values contribute to savings or totals.
+- Consistently validate against expected outcomes from specifications to catch any logic flaws early in the implementation process."
+"2","RS-18","2 -> 3","1/3","2/3","4/5","5/5","### Violated Rule:
+
+The issue primarily arises from the handling of formatting for currencies with zero decimal places (like JPY). The implementation does not adhere to the specification that specifies how to format these values properly and results in a `ValueError`.
+
+### Expected vs. Actual Behavior:
+
+- **Expected Behavior:** For an amount like `Decimal(""1234.5"")` when formatted as JPY (which has 0 decimal places), the expected output is `""1,235 JPY""`.
+  
+- **Actual Behavior:** The implementation raises a `ValueError` while attempting to unpack the string into a `whole` and `decimal` part, because there is no decimal component for currencies with 0 decimal places.
+
+### Root Cause:
+
+The root cause of the error is that the code attempts to split the formatted amount into `whole` and `decimal` components using `f""{abs_amount:.{decimal_places}f}"".split('.')`, expecting both parts to always exist. However, for currencies with 0 decimal places, there is no decimal part, leading to the unpacking error.
+
+### Concrete Correction:
+
+1. Adjust the logic for handling formatting when the currency has 0 decimal places:
+   - For currencies like `JPY`, format the absolute amount as an integer directly without trying to split it into decimal and whole parts.
+  
+2. Ensure the result correctly reflects the grouping and rounding as per the specification, especially for negative amounts and zero.
+
+Here???s a corrected approach outlined in pseudo-code (not to be implemented directly):
+
+```python
+if currency == 'JPY' or currency == 'KRW':
+    whole = f""{int(abs_amount):,}""  # Convert to an integer and format
+    result = whole  # No decimal part needed
+else:
+    whole, decimal = f""{abs_amount:.{decimal_places}f}"".split('.')
+    # Handle formatting for other currencies as before
+```
+
+### Explanation Why Earlier Lessons Did Not Resolve It:
+
+Earlier lessons may not have emphasized the specific handling of zero decimal currency cases effectively. The procedural focus on unpacking and formatting was not robust against scenarios where the decimal part is nonexistent, leading to premature runtime errors and incorrect formatting outputs.
+
+### Reusable Lesson:
+
+Always account for variations in number formatting based on business rules, especially when managing cases with zero decimal places. Carefully handle string unpacking and formatting to avoid runtime errors and improve robustness."
+"2","RS-18","3 -> 4","2/3","3/3","5/5","5/5","### Violated Rule:
+The implementation violated the formatting rules for the Indian currency (INR). Specifically, when formatting amounts for INR, the expectation is to include both whole and decimal parts if applicable, but the code only provided the whole part when it reported `rounded_amount`.
+
+### Expected vs. Actual Behavior:
+- **Expected Behavior:** For `Decimal(""1234567.891"")` when formatted as INR (which has 2 decimal places), the expected output is `""12,34,567.89 INR""`.
+- **Actual Behavior:** The implementation incorrectly produced `""12,34,567 INR""` without the decimal part.
+
+### Root Cause:
+The error arose from the formatting logic that failed to handle the decimal part correctly for INR. Specifically, in the corresponding section of the code, the decimal part was not being included in the final output, led by the structure of how the string was assembled following the grouping logic.
+
+### Concrete Correction:
+To correct the behavior:
+1. Ensure that when formatting the INR amount, both the whole and decimal parts are combined correctly. Ensure that any rounding respects the decimal places set for INR.
+   - Adjust the grouping logic to handle the decimal portion resulting from the rounding explicitly.
+   
+Here's a concept of how the corrected portion should look:
+
+```python
+if currency == 'INR':
+    # Indian grouping logic
+    whole, decimal = f""{abs_amount:.{decimal_places}f}"".split('.')
+    last_three = whole[-3:]  # Get last three digits
+    other_numbers = whole[:-3] if len(whole) > 3 else ''
+    grouped = [other_numbers[i-2:i] for i in range(len(other_numbers), 0, -2)][::-1]
+    result = ','.join(grouped) + (',' + last_three if last_three else '')
+    result += f"".{decimal[:decimal_places]}""  # Ensure to concatenate decimal part here
+
+...
+```
+
+### Explanation Why Earlier Lessons Did Not Resolve It:
+Earlier lessons primarily focused on handling zero decimal places and did not effectively address the combination of whole and decimal formatting specific to INR, where two components are required. This specific need wasn't emphasized in the context of grouping and rounding, leading to oversight in the implementation.
+
+### Reusable Lesson:
+When dealing with currency formats, especially those with specific grouping rules and decimal places, ensure that both components (whole and decimal) are addressed correctly in the final result. Always verify that your formatting logic adheres explicitly to the specifications provided to avoid discrepancies in output."
+"3","RS-10","1 -> 2","0/","3/3","0/2","2/2","### Review of the Implementation
+
+#### Violated Rule
+The implementation fails due to a `ModuleNotFoundError` for the `pytz` library. This error prevents any of the tests from executing successfully, leading all visible and self-test cases to fail.
+
+#### Expected vs Actual Behavior
+- **Expected Behavior**: The function `atm_withdrawal_allowed` should execute and return `True` or `False` based on the withdrawal conditions specified (validating the amount and summing previous withdrawals).
+- **Actual Behavior**: The tests cannot be executed as the code raises an error due to the missing `pytz` module.
+
+#### Root Cause
+The code relies on the `pytz` library to handle timezone conversions. Since the environment where the code is executed does not have `pytz` installed, a `ModuleNotFoundError` is raised, causing all tests to be unable to run.
+
+#### Concrete Correction
+To correct this issue while preserving the correct behavior:
+1. **Remove Dependency on `pytz`**: Use Python???s built-in utilities to avoid needing the external `pytz` library. The code can achieve timezone-awareness using the `datetime` module and the standard library's `timezone` classes.
+
+Here's a revised code snippet that eliminates the need for `pytz` while still accomplishing the same functionality:
+
+```python
+from decimal import Decimal
+from datetime import datetime, timezone, timedelta
+
+def atm_withdrawal_allowed(history: list, amount: Decimal, at: datetime) -> bool:
+    # 1. Check if amount is greater than zero and a multiple of $20
+    if amount <= 0 or amount % 20 != 0:
+        return False
+    
+    # 2. Define New York timezone offsets (EST/EDT)
+    ny_tz_offset = timezone(timedelta(hours=-5 if at.dst() is None else -4))  # Consider DST
+
+    # 3. Convert 'at' to New York time
+    at_ny = at.astimezone(ny_tz_offset)
+    
+    # 4. Get the date of 'at' in New York time
+    at_date = at_ny.date()
+    
+    # 5. Sum approved withdrawals for the same NY date
+    total_withdrawals = Decimal('0.00')
+    
+    for timestamp, amount in history:
+        # Convert timestamp to New York time
+        timestamp_ny = timestamp.astimezone(ny_tz_offset)
+        if timestamp_ny.date() == at_date:
+            total_withdrawals += amount
+    
+    # 6. Check if the total withdrawals plus the new amount exceed the limit
+    if total_withdrawals + amount > Decimal('500.00'):
+        return False
+    
+    return True
+```
+
+### Reason for Previous Lessons Not Resolving the Issue
+Previous lessons did not address this specific error, as they were centered around code functionality rather than dependencies and environment setup. The implementation was correctly handling the logic as per specifications, but failed at runtime due to a lack of the required module.
+
+### Reusable Lesson
+**Use built-in libraries where possible to avoid external dependencies, especially in environments where module availability may vary. This improves portability and reduces the chance of runtime errors.**"
+"3","RS-11","2 -> 3","0/3","3/3","0/3","2/3","### Review Summary
+
+#### Violated Rule:
+The implementation fails to perform type comparisons correctly, resulting in `TypeError: '<' not supported between instances of 'datetime.time' and 'datetime.datetime'`. This indicates that the comparisons made to check if the local time is before the cutoff time are not using compatible types.
+
+#### Expected vs Actual Behavior:
+- **Expected Behavior:** The function is expected to correctly determine the wire value date according to the specified rules, using local New York time and accounting for holidays.
+- **Actual Behavior:** The function raises `TypeError` due to an invalid comparison between `datetime.time` and `datetime.datetime`, preventing it from executing successfully.
+
+#### Root Cause:
+The root cause of the failure is that the comparison between `local_time` (which is a `datetime.time` object) and `cutoff_time` (which is a `datetime.datetime` object) is incorrect. The comparison needs to be made between compatible types, either both as `time` or both as `datetime`.
+
+#### Concrete Correction:
+To correct this, the cutoff time should be clearly extracted and compared using compatible types. We should compare `local_time` directly as a time object with the time extracted from the `cutoff_time` datetime object. 
+
+Here???s a simplified and focused solution to correct the comparison:
+
+```python
+def wire_value_date(submitted_at: datetime, holidays: set) -> date:
+    eastern_offset = timedelta(hours=-5)
+    if is_dst(submitted_at):
+        eastern_offset = timedelta(hours=-4)
+
+    # Convert submitted_at datetime to New York local time
+    new_york_time = submitted_at + eastern_offset
+    local_date = new_york_time.date()
+    local_time = new_york_time.time()
+
+    # Define the cutoff time (5:00 PM NY time) as a time object
+    cutoff_time = datetime.strptime(""17:00:00"", ""%H:%M:%S"").time()
+
+    # Check if the submitted_at is on a business day and before cutoff
+    if local_time < cutoff_time and new_york_time.weekday() < 5 and local_date not in holidays:
+        return local_date
+
+    # Calculate the next business day
+    next_business_day = local_date + timedelta(days=1)
+    while next_business_day.weekday() >= 5 or next_business_day in holidays:
+        next_business_day += timedelta(days=1)
+
+    return next_business_day
+```
+
+### Rationale:
+- The corrected approach ensures that the comparison uses compatible types (both as `time`), which resolves the `TypeError`.
+- The logic is preserved, adhering to the specifications regarding the cutoff time and the consideration of holidays.
+
+### Why Earlier Lessons Did Not Resolve It:
+Previous lessons focused on environmental issues related to dependencies or miscalculations which did not address the fundamental logical flaw in type handling within comparisons. The initial review correctly identified the presence of a `TypeError`, but the specific nature of the type conflict was overlooked.
+
+### Reusable Lesson:
+""Always ensure that comparisons in code are made between compatible data types, particularly in critical business logic involving time and date handling. This will help avoid runtime errors and maintain code correctness."""
+"3","RS-13","1 -> 2","2/3","3/3","0/0","0/0","### Review of Failed Implementation
+
+#### Violated Rule
+The code violates the specification regarding handling the rounding of `Decimal` amounts. Specifically, the error in the provided implementation is in the line:
+```python
+round_up = Decimal(debit).ceil()  # Round up to the next whole dollar
+```
+The `Decimal` class in the `decimal` module does not have a `ceil()` method, which causes an `AttributeError`.
+
+#### Expected vs Actual Behavior
+- **Expected Behavior**: The implementation should correctly round up to the next whole dollar using the proper method available for the `Decimal` type and calculate the amount to be saved accordingly.
+- **Actual Behavior**: The code raises an `AttributeError` because it tries to call a non-existent `ceil()` method on a `Decimal` object.
+
+#### Root Cause
+The implementation incorrectly attempts to use a method that doesn't exist in the `Decimal` class. Instead, to achieve the rounding up, we should use the `quantize()` method or a combination of arithmetic operations to round up correctly.
+
+#### Concrete Correction
+To fix the implementation, we can compute the ceiling of the decimal amount using basic arithmetic, or by utilizing the `quantize()` approach to round it up to the next whole dollar. Here???s the corrected portion of the code:
+
+Replace:
+```python
+round_up = Decimal(debit).ceil()  # This line is incorrect
+```
+With:
+```python
+round_up = (debit.to_integral_value(rounding='ROUND_CEILING'))  # Use quantize method to achieve rounding up
+```
+
+### Revised Function
+Here's how the corrected function could look:
+
+```python
+from decimal import Decimal
+from datetime import date
+
+def round_up_total(transactions: list, year: int, month: int) -> Decimal:
+    total_saved = Decimal(""0.00"")
+    cap = Decimal(""100.00"")
+
+    for transaction_date, amount in transactions:
+        if (transaction_date.year == year and transaction_date.month == month) and amount < 0:
+            debit = abs(amount)  # Make the amount positive to calculate the savings
+            if debit % 1 != 0:  # Only consider if it's not a whole dollar amount
+                round_up = debit.to_integral_value(rounding='ROUND_CEILING')  # Correctly round up
+                savings = round_up - debit
+                total_saved += savings
+
+                if total_saved > cap:  # Cap the total saved
+                    total_saved = cap
+                    break
+
+    return total_saved.quantize(Decimal(""0.00""))  # Return with two decimal places
+```
+
+### Why Earlier Lessons Did Not Resolve It
+In this case, the failure was specifically related to method usage that was not understood correctly, as there was no prior lesson on how to handle the `Decimal` rounding appropriately with the correct methods. The lack of built-in tests made it difficult to identify this behavior prior to implementation.
+
+### Reusable Lesson
+When working with arithmetic operations on the `Decimal` data type in Python, ensure to consult the official documentation to verify the available methods and their correct usage. Utilizing the wrong method can lead to runtime errors. Always confirm that your handling of edge cases, such as rounding, adheres to the specified requirements exactly to avoid implementation failures."
+"3","RS-16","3 -> 4","0/3","3/3","4/5","4/5","### Violated Rule
+The implementation violates Rule 2 of the specifications: ""The part of the payment up to `min_payment` goes to the **lowest** APR balance first, then the next lowest, and so on.""
+
+### Expected vs Actual Behavior
+In the visible tests, the actual behavior is allocating payments to the wrong balances. Specifically, the payment intended for the lowest APR balance is not allocated correctly. For example:
+
+- **Expected:** For the input `allocate_payment(Decimal(""30""), Decimal(""100""), [...])`, the expected result is that the entire payment of `30` is allocated to the `purchase` balance.
+- **Actual:** The implementation mistakenly allocates to a different balance, which is incorrect according to the specification. Similar issues appear in all visible tests where the output lacks the required two decimal places on some values.
+
+### Root Cause
+The root cause of the failure lies in the way the implementation allocates payments during the sorting and allocation phases. During low payment allocations, the balances are sorted based on APR, but the allocation logic does not accurately ensure that payments are applied to the balances in the expected order of priority. Additionally, when constructing the results, the implementation does not format some `Decimal` values to two decimal places, which leads to discrepancies in expected output.
+
+### Concrete Correction
+1. **Correct Sorting and Allocation Logic:** Ensure proper payment allocation logic is applied consistently. The balances need to be sorted correctly by APR, and payment should be allocated to the balance of the lowest APR first during the min_payment phase.
+
+2. **Formatting Decimals:** When adding amounts to `result`, each value should be explicitly converted to `Decimal` with two decimal places. This can be accomplished by using `quantize` method on `Decimal` instances to ensure formatting.
+
+Here???s an example of how to adjust the allocation and formatting logic:
+```python
+# When updating the result dictionary with payments:
+result[balance['name']] = to_pay.quantize(Decimal('0.00'))
+```
+
+### Why Earlier Lessons Did Not Resolve It
+There were no previous lessons or failures that directly pointed to this particular logic flaw regarding the allocation process based on APR prioritization. Previous lessons addressed other aspects of the implementation but did not uncover this specific misalignment between the sorting and allocation mechanism. 
+
+### Concise Reusable Lesson
+When implementing payment distributions across balances with priority rules (like APR), it's critical to thoroughly verify that both sorting and allocation logic strictly adhere to business specifications. Always ensure to format `Decimal` outputs to the required precision to avoid discrepancies in the expected results."
+"3","RS-17","1 -> 2","1/3","3/3","0/3","3/3","### Summary of Findings
+
+The implementation of the `chargeback_window_open` function violates the specification by incorrectly calculating dates, which results in `ValueError` exceptions being raised for valid inputs. Below is a thorough analysis:
+
+### Violated Rule
+1. **Rule 3**: For `fraud` and `duplicate`, the window is open if `dispute_date` is at most **120 calendar days** after `transaction_date` (day 120 is still open).
+  
+2. **Rule 4**: `not_received` starts counting 120 days from `expected_delivery_date` if it is later than `transaction_date`, otherwise from `transaction_date`, and cannot exceed **540 days**.
+
+### Expected vs. Actual Behavior
+- The correct expected behavior for dates should accommodate checking whether `dispute_date` is within the specified day bounds without raising unexpected `ValueError` due to date calculations.
+- The actual behavior of the function raises `ValueError` when trying to compute the date that is 120 or 540 days later using `transaction_date.replace(day=...)`, which improperly tries to set a day that is out of range (e.g., 121, 541).
+
+### Root Cause
+The root cause of the issue lies in how the code tries to determine future dates by utilizing `transaction_date.replace(day=...)`. This method does not correctly handle adding days that can exceed the number of days in a given month (leading to out-of-range day errors).
+
+### Proposed Correction
+To fix the date calculation, use `timedelta` to add days to the `transaction_date` instead of using the `replace` method. Implement the following changes in the code:
+
+- For calculating the date 120 and 540 days after `transaction_date`, use the `timedelta` class from the `datetime` module.
+
+### Revised Code Example
+```python
+from datetime import date, timedelta
+
+def chargeback_window_open(reason: str, transaction_date: date, dispute_date: date, expected_delivery_date=None) -> bool:
+    # Validate the reason
+    if reason not in {""fraud"", ""not_received"", ""duplicate""}:
+        raise ValueError(""Invalid chargeback reason"")
+
+    # Rule 2: If dispute_date is before transaction_date, return False
+    if dispute_date < transaction_date:
+        return False
+
+    # Days allowance for different scenarios
+    if reason in {""fraud"", ""duplicate""}:
+        # Rules for ""fraud"" and ""duplicate""
+        return dispute_date <= transaction_date + timedelta(days=120)
+
+    elif reason == ""not_received"":
+        # Rules for ""not_received""
+        if expected_delivery_date and expected_delivery_date > transaction_date:
+            window_start = expected_delivery_date
+        else:
+            window_start = transaction_date
+        
+        # Check the maximum window of 540 days
+        latest_chargeback_date = transaction_date + timedelta(days=540)
+        return window_start <= dispute_date <= latest_chargeback_date
+
+    return False  # Fallback
+```
+
+### Reason for Earlier Lessons Not Solving the Issue
+The build-up of the issue stemmed from a lack of handling for date overflow when utilizing `replace`. The previous lessons have not directly addressed proper manipulation and calculations of dates in Python through `timedelta`, which would ensure the right handling of days leading to correct date ranges in scenarios described in the business specification.
+
+### Lesson
+When working with dates in Python, always use the `timedelta` class for adding or subtracting days to avoid overflow issues or out-of-range errors with the `replace` method. This will ensure compliance with business rules regarding time limits or windows."

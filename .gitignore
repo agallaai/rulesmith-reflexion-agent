@@ -1,13 +1,36 @@
-# never ship
-_private/
-.env
-*.env
+# Python virtual environments
 .venv/
-.cache/
+venv/
+
+# Python cache
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# Restricted evaluation material
+eval/check/
+_private/
+
+# Local experiment archives
+runs/
+
+# Local assistant settings
+.claude/settings.local.json
+
+# Archives and temporary files
+*.zip
+*.log
+*.tmp
+
+# Operating system files
 .DS_Store
-# local working files
-data/real/_*.log
-video/build/
-video/node_modules/
+Thumbs.db
+

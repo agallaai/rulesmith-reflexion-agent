@@ -1,0 +1,4 @@
+"Run","OneShot","Reflexion","OneShotAccuracy","ReflexionAccuracy","ImprovementPP","ReflexionLLMCalls"
+"Run 1","14","19","70","95","25","144"
+"Run 2","12","15","60","75","15","129"
+"Run 3","12","18","60","90","30","140"
